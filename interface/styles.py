@@ -31,6 +31,36 @@ def apply_styles():
     h2, h3 { color: var(--ink); letter-spacing: -.035em; }
     [data-testid="stCaptionContainer"] { color: #4E647A; }
 
+    /* Large voice recorder, control and transcript panel */
+    [data-testid="stAudioInput"] {
+      min-height: 150px;
+    }
+    [data-testid="stAudioInput"] > div,
+    [data-testid="stAudioInput"] button {
+      min-height: 150px !important;
+    }
+    [data-testid="stAudioInput"] button {
+      width: 150px !important;
+      height: 150px !important;
+      max-width: 150px !important;
+      border-radius: 28px !important;
+      border: 3px solid #B9CCE2 !important;
+      font-size: 1.5rem !important;
+    }
+    [data-testid="stAudioInput"] button:hover {
+      border-color: var(--orange) !important;
+      background: #FFF8F0 !important;
+    }
+    [data-testid="stAudioInput"] label,
+    [data-testid="stAudioInput"] p {
+      font-size: 1.05rem !important;
+    }
+    [data-testid="stAudioInput"] + div button,
+    .voice-action button {
+      min-height: 64px !important;
+      font-size: 1.25rem !important;
+    }
+
     /* Spacious, high-contrast calculator screen */
     .display-card {
       box-sizing: border-box;
@@ -81,7 +111,6 @@ def apply_styles():
       overflow-wrap: anywhere;
     }
 
-    /* Make the expression editor feel like part of the calculator */
     [data-testid="stTextInput"] input {
       min-height: 3.4rem;
       border-radius: 13px;
@@ -127,6 +156,14 @@ def apply_styles():
 
     @media (max-width: 640px) {
       .block-container { padding: 1.35rem .85rem 2.5rem; }
+      [data-testid="stAudioInput"] { min-height: 120px; }
+      [data-testid="stAudioInput"] > div,
+      [data-testid="stAudioInput"] button { min-height: 120px !important; }
+      [data-testid="stAudioInput"] button {
+        width: 120px !important;
+        height: 120px !important;
+        max-width: 120px !important;
+      }
       .display-card {
         min-height: 245px;
         border-radius: 18px;
