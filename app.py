@@ -1,5 +1,7 @@
-"""VoiceCalc AI — French voice calculator."""
+"""VoiceCalc AI — calculatrice française avec saisie clavier et vocale."""
 from decimal import Decimal
+import json
+
 import streamlit as st
 
 import config
@@ -18,62 +20,96 @@ st.set_page_config(page_title=config.APP_TITLE, page_icon=None, layout="wide")
 apply_styles()
 history.initialize(config.DATABASE_PATH)
 
-if "expression" not in st.session_state: st.session_state.expression = ""
-if "calc_expression" not in st.session_state: st.session_state.calc_expression = st.session_state.expression
-if "result" not in st.session_state: st.session_state.result = "0"
-if "previous" not in st.session_state: st.session_state.previous = ""
-if "transcription" not in st.session_state: st.session_state.transcription = ""
-if "pending_speech" not in st.session_state: st.session_state.pending_speech = ""
-
-st.title("VoiceCalc AI")
-st.caption("Calculatrice vocale intelligente — calculs, sciences et comptabilité")
+for key, default in {
+    "expression": "", "calc_expression": "", "result": "0", "previous": "",
+    "transcription": "", "error": "", "last_voice_audio": None,
+}.items():
+    if key not in st.session_state:
+        st.session_state[key] = default
 
 
-def run_calculation():
-    expr = st.session_state.get("calc_expression", "").strip()
+def run_calculation(expression=None, transcription=None):
+    """Evaluate an expression and keep the result and history in session state."""
+    expr = (expression if expression is not None else st.session_state.get("calc_expression", "")).strip()
     if not expr:
         st.session_state.error = "Saisissez une expression avant de calculer."
-        return
+        return False
     try:
         _, value = calculate(expr)
         st.session_state.previous = f"{expr} = {value}"
         st.session_state.result = value
         st.session_state.expression = expr
-        history.add(config.DATABASE_PATH, expr, value, st.session_state.get("transcription") or None)
         st.session_state.error = ""
+        history.add(config.DATABASE_PATH, expr, value, transcription or st.session_state.get("transcription") or None)
+        return True
     except Exception as exc:
         st.session_state.error = str(exc)
+        return False
 
-st.session_state.run_calculation = run_calculation
 
-# Main calculator and editable expression.
-st.text_input("Expression à calculer", key="calc_expression", placeholder="Ex. (2500 + 3000) × 4", label_visibility="visible")
-st.session_state.expression = st.session_state.calc_expression
-display_calculation(st.session_state.expression, st.session_state.result, st.session_state.previous)
-if st.session_state.get("error"): st.error(st.session_state.error)
-render_keyboard()
-st.button("Calculer l'expression", type="primary", use_container_width=True, on_click=run_calculation, key="calculate_main")
-
-# Speech input: Streamlit captures actual microphone audio; provider performs recognition.
-st.subheader("Calcul vocal")
-audio = st.audio_input("Enregistrer une demande en français", key="voice_recording")
-if audio is not None and st.button("Transcrire et préparer le calcul", key="transcribe_button"):
+def handle_voice(audio_bytes, provider):
+    """Transcribe, transfer the parsed expression to the display and calculate it."""
+    if not audio_bytes:
+        st.session_state.error = "Enregistrez une demande vocale avant de lancer la transcription."
+        return
     try:
-        provider = st.selectbox("Fournisseur vocal", ["google", "whisper"], index=0, key="provider_select")
-        spoken = transcribe(audio.getvalue(), provider=provider, api_key=config.OPENAI_API_KEY)
+        spoken = transcribe(audio_bytes, provider=provider, api_key=config.OPENAI_API_KEY)
+        expression = parse_french(spoken)
+        # Set the widget value before it is rendered in the left-hand column.
         st.session_state.transcription = spoken
-        parsed = parse_french(spoken)
-        st.session_state.calc_expression = parsed
-        st.session_state.expression = parsed
-        st.session_state.error = ""
-        st.success(f"Demande comprise : {spoken}\n\nExpression proposée : {parsed}. Vérifiez-la puis lancez le calcul.")
+        st.session_state.calc_expression = expression
+        st.session_state.expression = expression
+        # A successfully understood spoken request is calculated immediately;
+        # the expression remains editable and can be recalculated after correction.
+        run_calculation(expression, transcription=spoken)
     except Exception as exc:
-        st.error(str(exc))
-if st.session_state.transcription:
-    st.caption(f"Transcription : {st.session_state.transcription}")
+        st.session_state.transcription = st.session_state.get("transcription", "")
+        st.session_state.error = str(exc)
+
+
+st.title("VoiceCalc AI")
+st.caption("Calculatrice vocale intelligente — calculs, sciences et comptabilité")
+
+# Keep the microphone controls directly beside the calculator display.
+calculator_col, voice_col = st.columns([2.35, 1], gap="large", vertical_alignment="top")
+with calculator_col:
+    st.text_input(
+        "Expression à calculer",
+        key="calc_expression",
+        placeholder="Ex. (2500 + 3000) × 4",
+        help="L'expression reconnue par la voix apparaît ici. Vous pouvez la corriger avant de recalculer.",
+    )
+    st.session_state.expression = st.session_state.calc_expression
+    display_calculation(st.session_state.expression, st.session_state.result, st.session_state.previous)
+    if st.session_state.error:
+        st.error(st.session_state.error)
+
+with voice_col:
+    st.subheader("Calcul vocal")
+    st.caption("Enregistrez votre demande en français. L'expression sera affichée et calculée automatiquement.")
+    provider = st.selectbox("Reconnaissance vocale", ["google", "whisper"], key="provider_select", format_func=lambda value: "Google" if value == "google" else "Whisper (clé API requise)")
+    audio = st.audio_input("Enregistrer une opération", key="voice_recording")
+    if audio is not None:
+        st.audio(audio, format="audio/wav")
+        if st.button("Transcrire et calculer", key="transcribe_button", type="primary", use_container_width=True):
+            handle_voice(audio.getvalue(), provider)
+            # Re-render in the same run so the expression and result update immediately.
+            st.rerun()
+    if st.session_state.transcription:
+        st.markdown("**Dernière transcription**")
+        st.write(st.session_state.transcription)
+    st.caption("Vérifiez l'expression à gauche. Vous pouvez la modifier puis appuyer sur Calculer.")
+
+# The main expression remains editable after voice processing.
+st.button("Calculer l'expression", type="primary", use_container_width=True, on_click=run_calculation, key="calculate_main")
+render_keyboard()
+
 if st.session_state.result and st.session_state.result != "0":
     if st.button("Lire le résultat", key="speak_result"):
-        st.components.v1.html("<script>const u=new SpeechSynthesisUtterance(" + __import__("json").dumps("Le résultat est " + st.session_state.result, ensure_ascii=False) + ");u.lang='fr-FR';speechSynthesis.cancel();speechSynthesis.speak(u);</script>", height=0)
+        st.components.v1.html(
+            "<script>const u=new SpeechSynthesisUtterance(" + json.dumps("Le résultat est " + st.session_state.result, ensure_ascii=False) + ");u.lang='fr-FR';speechSynthesis.cancel();speechSynthesis.speak(u);</script>",
+            height=0,
+        )
 
 st.divider()
 with st.expander("Calculs commerciaux et comptables", expanded=False):
@@ -94,7 +130,10 @@ with st.expander("Calculs commerciaux et comptables", expanded=False):
             elif mode == "Prix de vente et marge":
                 d = margin(amount, rate); st.write(f"Prix d'achat : {d['cost']} · Prix de vente : {d['sale_price']} · Bénéfice : {d['profit']} · Taux de marge : {d['margin_rate']} % (bénéfice/prix d'achat) · Taux de marque : {d['mark_rate']} % (bénéfice/prix de vente)")
             elif mode == "Bénéfice ou perte": st.success(f"Résultat : {profit_or_loss(amount, extra)} {config.CURRENCY} (prix de vente moins prix d'achat)")
-            else: st.success(f"Évolution : {((Decimal(extra)-Decimal(amount))/Decimal(amount)*100).quantize(Decimal('0.01'))} %")
+            else:
+                old, new = Decimal(amount), Decimal(extra)
+                if old == 0: raise ValueError("Impossible de calculer une évolution depuis zéro.")
+                st.success(f"Évolution : {((new-old)/old*100).quantize(Decimal('0.01'))} %")
         except Exception as exc: st.error(str(exc))
 
 with st.expander("Calculatrice scientifique", expanded=False):
