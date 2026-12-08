@@ -1,6 +1,6 @@
 # VoiceCalc AI
 
-Calculatrice Streamlit en français avec saisie clavier, touches interactives, interprétation vocale, fonctions scientifiques, calculs financiers en `Decimal`, statistiques et historique SQLite.
+Calculatrice Streamlit https://voicecalculator-2cesvs6wzjatejpwrbrq4p.streamlit.app en français avec saisie clavier, touches interactives, interprétation vocale, fonctions scientifiques, calculs financiers en `Decimal`, statistiques et historique SQLite.
 
 ## Prérequis et installation (Ubuntu)
 
