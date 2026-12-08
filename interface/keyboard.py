@@ -1,4 +1,4 @@
-"""Functional compact keypad with Streamlit state callbacks."""
+"""VoiceCalc AI keypad."""
 
 
 def apply_key(expression: str, key: str) -> str:
@@ -24,33 +24,26 @@ def apply_key(expression: str, key: str) -> str:
         return f"-({expression})" if expression else "-"
     if key == "=":
         return expression
-    return expression + {"×": "*", "÷": "/", "−": "-"}.get(key, key)
+    if key == "%":
+        return expression + "%"
+    return expression + {"×":"*","÷":"/","−":"-"}.get(key,key)
 
 
 def append_to_state(key: str):
     import streamlit as st
-    expression = st.session_state.get("calc_expression", "")
-    st.session_state.calc_expression = apply_key(expression, key)
+    st.session_state.calc_expression = apply_key(st.session_state.get("calc_expression",""), key)
     st.session_state.expression = st.session_state.calc_expression
 
 
-def render_keyboard():
-    """Render the number/operator grid shown in the reference image."""
+def render_keyboard(on_equal=None):
     import streamlit as st
-    rows = [
-        ["7", "8", "9", "÷", "%", "√", "x²"],
-        ["4", "5", "6", "×", "π", "e", "xʸ"],
-        ["1", "2", "3", "−", "±", "1/x", "( )"],
-        ["0", ".", "+", "=", "DEL", "AC"],
-    ]
-    for row_index, row in enumerate(rows):
-        columns = st.columns(7 if len(row) == 7 else 7, gap="small")
-        if len(row) == 6:
-            row = row + [""]
-        for col, key in zip(columns, row):
+    rows=[["7","8","9","÷","%","√","x²"],["4","5","6","×","π","e","xʸ"],["1","2","3","−","±","1/x","( )"],["0",".","+","=","DEL","AC",""]]
+    for row_index,row in enumerate(rows):
+        cols=st.columns(7,gap="small")
+        for col,key in zip(cols,row):
             if not key:
                 continue
             if key == "=":
-                col.button(key, key="key_equals", type="primary", use_container_width=True, on_click=st.session_state.get("run_calculation"))
+                col.button("=",key=f"key_equal_{row_index}",type="primary",use_container_width=True,on_click=on_equal)
             else:
-                col.button(key, key=f"key_{row_index}_{key}", use_container_width=True, on_click=append_to_state, args=(key,))
+                col.button(key,key=f"key_{row_index}_{key}",use_container_width=True,on_click=append_to_state,args=(key,),type="primary" if key in {"÷","×","−","+","%","√","x²"} else "secondary")
