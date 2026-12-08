@@ -1,176 +1,42 @@
-"""Streamlit presentation styles for a polished, spacious calculator."""
+"""Orange-and-white styling based on the provided VoiceCalc AI reference."""
 import streamlit as st
 
 
 def apply_styles():
     st.markdown("""<style>
-    :root {
-      --orange: #F28C28;
-      --deep: #D96B0B;
-      --paper: #DCEBFA;
-      --ink: #252525;
-      --line: #C8D9EC;
-      --screen: #20242B;
-      --screen-muted: #BBC1CA;
-    }
-    .stApp {
-      background: linear-gradient(145deg, #EFF6FF 0%, #DCEBFA 55%, #C8DDF5 100%);
-      color: var(--ink);
-    }
-    .block-container {
-      max-width: 1320px;
-      padding: 2.4rem clamp(1rem, 4vw, 3.5rem) 4rem;
-    }
-    h1 {
-      color: var(--ink);
-      font-size: clamp(2.4rem, 5vw, 3.8rem) !important;
-      font-weight: 780 !important;
-      letter-spacing: -.055em !important;
-      margin-bottom: .15rem !important;
-    }
-    h2, h3 { color: var(--ink); letter-spacing: -.035em; }
-    [data-testid="stCaptionContainer"] { color: #4E647A; }
-
-    /* Large voice recorder, control and transcript panel */
-    [data-testid="stAudioInput"] {
-      min-height: 150px;
-    }
-    [data-testid="stAudioInput"] > div,
-    [data-testid="stAudioInput"] button {
-      min-height: 150px !important;
-    }
-    [data-testid="stAudioInput"] button {
-      width: 150px !important;
-      height: 150px !important;
-      max-width: 150px !important;
-      border-radius: 28px !important;
-      border: 3px solid #B9CCE2 !important;
-      font-size: 1.5rem !important;
-    }
-    [data-testid="stAudioInput"] button:hover {
-      border-color: var(--orange) !important;
-      background: #FFF8F0 !important;
-    }
-    [data-testid="stAudioInput"] label,
-    [data-testid="stAudioInput"] p {
-      font-size: 1.05rem !important;
-    }
-    [data-testid="stAudioInput"] + div button,
-    .voice-action button {
-      min-height: 64px !important;
-      font-size: 1.25rem !important;
-    }
-
-    /* Spacious, high-contrast calculator screen */
-    .display-card {
-      box-sizing: border-box;
-      width: 100%;
-      min-height: clamp(270px, 34vw, 390px);
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 1.4rem;
-      background: linear-gradient(145deg, #292e37, var(--screen));
-      border: 1px solid #343a45;
-      border-top: 7px solid var(--orange);
-      border-radius: 24px;
-      padding: clamp(24px, 4vw, 48px);
-      margin: 18px 0 26px;
-      box-shadow: 0 18px 45px rgba(37, 70, 112, .16), 0 4px 12px rgba(37, 70, 112, .08);
-      overflow: hidden;
-    }
-    .display-label {
-      color: #F7A64E;
-      font-size: .82rem;
-      font-weight: 750;
-      letter-spacing: .16em;
-      text-transform: uppercase;
-    }
-    .display-expression {
-      min-height: 2.4rem;
-      color: var(--screen-muted);
-      font-size: clamp(1.35rem, 3.4vw, 2.5rem);
-      font-weight: 450;
-      line-height: 1.35;
-      overflow-wrap: anywhere;
-      text-align: right;
-    }
-    .display-result {
-      color: #fff;
-      font-size: clamp(4.5rem, 12vw, 8.5rem);
-      font-weight: 760;
-      letter-spacing: -.065em;
-      line-height: 1.04;
-      overflow-wrap: anywhere;
-      text-align: right;
-    }
-    .display-previous {
-      color: #9299A5;
-      font-size: .92rem;
-      text-align: right;
-      overflow-wrap: anywhere;
-    }
-
-    [data-testid="stTextInput"] input {
-      min-height: 3.4rem;
-      border-radius: 13px;
-      border: 1px solid #B9CCE2;
-      background: rgba(255,255,255,.92);
-      font-size: 1.25rem;
-      padding: .6rem 1rem;
-    }
-    [data-testid="stTextInput"] input:focus {
-      border-color: var(--orange);
-      box-shadow: 0 0 0 3px rgba(242,140,40,.16);
-    }
-    div.stButton > button {
-      min-height: clamp(58px, 7vw, 78px);
-      border-radius: 15px;
-      border: 1px solid var(--line);
-      background: rgba(255,255,255,.96);
-      color: var(--ink);
-      font-size: clamp(1.25rem, 2vw, 1.65rem);
-      font-weight: 680;
-      box-shadow: 0 3px 8px rgba(37,70,112,.06);
-      transition: transform .14s ease, box-shadow .14s ease, border-color .14s ease;
-    }
-    div.stButton > button:hover {
-      transform: translateY(-2px);
-      border-color: var(--orange);
-      color: var(--deep);
-      box-shadow: 0 7px 16px rgba(37,70,112,.12);
-    }
-    div.stButton > button[kind="primary"] {
-      background: linear-gradient(135deg, var(--orange), var(--deep));
-      border-color: var(--orange);
-      color: white;
-      box-shadow: 0 7px 18px rgba(217,107,11,.2);
-    }
-    [data-testid="stExpander"] {
-      border: 1px solid var(--line);
-      border-radius: 16px;
-      background: rgba(255,255,255,.66);
-    }
-    [data-testid="stMetricValue"] { font-size: 1.7rem; }
-    hr { border-color: rgba(37,70,112,.12); margin: 2rem 0; }
-
-    @media (max-width: 640px) {
-      .block-container { padding: 1.35rem .85rem 2.5rem; }
-      [data-testid="stAudioInput"] { min-height: 120px; }
-      [data-testid="stAudioInput"] > div,
-      [data-testid="stAudioInput"] button { min-height: 120px !important; }
-      [data-testid="stAudioInput"] button {
-        width: 120px !important;
-        height: 120px !important;
-        max-width: 120px !important;
-      }
-      .display-card {
-        min-height: 245px;
-        border-radius: 18px;
-        padding: 22px 18px;
-        margin: 12px 0 20px;
-      }
-      .display-result { font-size: clamp(3.8rem, 17vw, 6rem); }
-      div.stButton > button { min-height: 56px; border-radius: 12px; }
-    }
+    :root{--orange:#ff7900;--orange-dark:#e96b00;--ink:#111827;--muted:#64748b;--line:#f2d9c6;--pale:#fff8f2;--white:#fff}
+    .stApp{background:#fff;color:var(--ink)}
+    [data-testid="stHeader"]{background:transparent}
+    .block-container{max-width:1800px;padding:1.35rem clamp(.8rem,2vw,2rem) 2rem}
+    .brand-title{color:#fff;font-size:clamp(2rem,3.3vw,3rem);font-weight:850;letter-spacing:-.05em;line-height:1.05}
+    .brand-subtitle{color:#fff;font-size:1.05rem;font-weight:650;margin-top:.25rem}
+    .top-nav{background:#fff4ea;border:1px solid #ffd1a8;border-radius:16px;padding:1.1rem .75rem;text-align:center;color:#111827;font-weight:750;font-size:clamp(.8rem,1.2vw,1.15rem);white-space:nowrap;box-shadow:0 4px 14px #9a400018}
+    .online-status{color:#fff;font-weight:750;text-align:right;font-size:1.05rem}
+    .orange-divider{height:6px;border-radius:8px;background:#ff7900;margin:.35rem 0 1.05rem}
+    div[data-testid="stVerticalBlock"]:has(.brand-title){background:linear-gradient(100deg,#ff830b,#f66c00);padding:1rem 1.2rem;border-radius:18px;margin-bottom:.6rem}
+    .section-heading{font-size:1.35rem;font-weight:800;margin:.2rem 0 .75rem}
+    .voice-hint{background:#fff;border:1px solid var(--line);border-radius:16px;text-align:center;padding:1.1rem .6rem;margin-bottom:.8rem;font-weight:750;font-size:1.25rem}
+    .voice-hint small{font-size:.92rem;font-weight:450;color:#475569}
+    [data-testid="stAudioInput"]{background:#fff8f2;border:1px solid #ffd1a8;border-radius:18px;padding:1.2rem .65rem;min-height:180px;display:flex;align-items:center;justify-content:center}
+    [data-testid="stAudioInput"] button{width:128px!important;height:128px!important;max-width:128px!important;min-height:128px!important;border-radius:50%!important;background:linear-gradient(145deg,#ff9a17,#f56d00)!important;border:0!important;color:#fff!important;box-shadow:0 8px 18px #ef7c2430}
+    [data-testid="stAudioInput"] button svg{width:42px!important;height:42px!important}
+    [data-testid="stAudioInput"] label{font-size:1rem!important;font-weight:700!important}
+    .transcript-box{background:#fff2e5;border:1px solid #ffd9b7;border-radius:12px;padding:.7rem;font-size:1rem;overflow-wrap:anywhere}
+    [data-testid="stTextInput"] input{min-height:3rem;border-radius:11px;border:1px solid #f0cdb3;font-size:1.15rem}
+    .display-card{box-sizing:border-box;width:100%;min-height:clamp(260px,28vw,360px);display:flex;flex-direction:column;justify-content:space-between;gap:1rem;background:#fff;border:1px solid #f4d8c2;border-radius:20px;padding:clamp(20px,3vw,38px);margin:.35rem 0 .8rem;box-shadow:0 4px 18px #7c3d1010;overflow:hidden}
+    .display-label{color:#a44908;font-weight:800;letter-spacing:.04em;font-size:1.05rem}
+    .display-expression{min-height:2.4rem;color:#111827;font-size:clamp(1.3rem,2.4vw,2rem);font-weight:650;overflow-wrap:anywhere}
+    .display-result{color:#101318;font-size:clamp(4rem,8vw,7.2rem);font-weight:850;letter-spacing:-.06em;line-height:1.02;overflow-wrap:anywhere}
+    .display-previous{color:#64748b;font-size:.95rem;overflow-wrap:anywhere}
+    div.stButton>button{min-height:60px;border-radius:13px;border:1px solid #e8cdbb;background:#fff;color:#111827;font-size:clamp(1.1rem,1.7vw,1.55rem);font-weight:750;box-shadow:0 2px 6px #60330d12;transition:.15s}
+    div.stButton>button:hover{border-color:var(--orange);color:var(--orange-dark);transform:translateY(-1px)}
+    div.stButton>button[kind="primary"]{background:linear-gradient(140deg,#ff8a00,#f36c00);border-color:#ff7900;color:#fff;box-shadow:0 4px 12px #f0781833}
+    .function-heading,.history-title{background:#ff7900;color:white;font-size:1.15rem;font-weight:800;padding:.8rem;border-radius:12px 12px 0 0}
+    .function-item{background:#fff;border:1px solid #f3e5da;border-top:0;padding:1rem .75rem;font-size:.93rem;line-height:1.45}
+    .function-item:last-child{border-radius:0 0 12px 12px}
+    [data-testid="stExpander"]{border:1px solid var(--line);border-radius:13px;background:#fff}
+    .history-title{margin-top:1rem}
+    [data-testid="stHorizontalBlock"]:has(>[data-testid="column"] [data-testid="stCaptionContainer"]){align-items:center}
+    hr{border-color:#f1ddce}
+    @media(max-width:850px){.block-container{padding:.75rem}.top-nav{white-space:normal}.brand-title{font-size:2rem}[data-testid="stAudioInput"] button{width:100px!important;height:100px!important;min-height:100px!important;max-width:100px!important}}
     </style>""", unsafe_allow_html=True)

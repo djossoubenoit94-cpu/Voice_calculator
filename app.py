@@ -1,7 +1,6 @@
-"""VoiceCalc AI — calculatrice française avec saisie clavier et vocale."""
+"""VoiceCalc AI — interface organisée autour du calcul vocal et du clavier."""
 from decimal import Decimal
 import json
-
 import streamlit as st
 
 import config
@@ -16,112 +15,123 @@ from interface.layout import display_calculation
 from interface.styles import apply_styles
 from voice.speech_to_text import transcribe
 
-st.set_page_config(page_title=config.APP_TITLE, page_icon=None, layout="wide")
+st.set_page_config(page_title=config.APP_TITLE, layout="wide", initial_sidebar_state="collapsed")
 apply_styles()
 history.initialize(config.DATABASE_PATH)
 
-for key, default in {
-    "expression": "", "calc_expression": "", "result": "0", "previous": "",
-    "transcription": "", "error": "", "voice_message": "",
-}.items():
-    if key not in st.session_state:
-        st.session_state[key] = default
+_DEFAULTS = {"expression": "", "calc_expression": "", "result": "0", "previous": "", "transcription": "", "error": "", "voice_message": ""}
+for _key, _value in _DEFAULTS.items():
+    if _key not in st.session_state:
+        st.session_state[_key] = _value
 
 
-def run_calculation(expression=None, transcription=None):
+def calculate_expression(expression=None, transcription=None):
     expr = (expression if expression is not None else st.session_state.get("calc_expression", "")).strip()
     if not expr:
-        st.session_state.error = "Saisissez une expression avant de calculer."
+        st.session_state.error = "Saisissez ou dictez une expression avant le calcul."
         return False
     try:
-        _, value = calculate(expr)
-        st.session_state.previous = f"{expr} = {value}"
-        st.session_state.result = value
+        _, result = calculate(expr)
+        st.session_state.result = result
         st.session_state.expression = expr
+        st.session_state.previous = f"{expr} = {result}"
         st.session_state.error = ""
-        history.add(config.DATABASE_PATH, expr, value, transcription or st.session_state.get("transcription") or None)
+        history.add(config.DATABASE_PATH, expr, result, transcription or st.session_state.get("transcription") or None)
         return True
     except Exception as exc:
         st.session_state.error = str(exc)
         return False
 
 
-def handle_voice(audio_bytes, provider):
-    if not audio_bytes:
-        st.session_state.voice_message = "Enregistrez une demande vocale avant de lancer la transcription."
-        return
+def process_voice(audio, provider):
     try:
-        spoken = transcribe(audio_bytes, provider=provider, api_key=config.OPENAI_API_KEY)
+        spoken = transcribe(audio, provider=provider, api_key=config.OPENAI_API_KEY)
         expression = parse_french(spoken)
         st.session_state.transcription = spoken
         st.session_state.calc_expression = expression
         st.session_state.expression = expression
-        if run_calculation(expression, transcription=spoken):
-            st.session_state.voice_message = f"Expression comprise : {expression}. Résultat affiché sur l'écran."
+        if calculate_expression(expression, transcription=spoken):
+            st.session_state.voice_message = "Calcul terminé — expression et résultat affichés sur l'écran."
         else:
-            st.session_state.voice_message = "Expression reconnue. Corrigez-la sur l'écran puis relancez le calcul."
+            st.session_state.voice_message = "Expression reconnue. Corrigez-la dans le champ d'expression puis relancez le calcul."
     except Exception as exc:
-        st.session_state.voice_message = f"Transcription/calcul impossible : {exc}"
+        st.session_state.voice_message = f"Impossible de comprendre/calculer cette demande : {exc}"
 
 
-st.title("VoiceCalc AI")
-st.caption("Calculatrice vocale intelligente — calculs, sciences et comptabilité")
-calculator_col, voice_col = st.columns([2.35, 1], gap="large", vertical_alignment="top")
+# Branded top bar inspired by the supplied reference.
+brand, nav, status = st.columns([1.25, 2.4, .8], vertical_alignment="center")
+with brand:
+    st.markdown('<div class="brand-title">VoiceCalc AI</div><div class="brand-subtitle">Calculatrice vocale intelligente</div>', unsafe_allow_html=True)
+with nav:
+    st.markdown('<div class="top-nav">STANDARD　　SCIENTIFIQUE　　COMPTABLE　　STATISTIQUES</div>', unsafe_allow_html=True)
+with status:
+    st.markdown('<div class="online-status">● En ligne</div>', unsafe_allow_html=True)
+st.markdown('<div class="orange-divider"></div>', unsafe_allow_html=True)
 
+voice_col, calculator_col, functions_col = st.columns([1.05, 3.25, 1.05], gap="small", vertical_alignment="top")
+
+# Process voice before creating the expression text widget so its state can be updated safely.
 with voice_col:
-    st.subheader("Calcul vocal")
-    st.caption("Enregistrez une demande en français : son expression et son résultat s'afficheront sur l'écran.")
-    provider = st.selectbox(
-        "Reconnaissance vocale", ["google", "whisper"], key="provider_select",
-        format_func=lambda value: "Google" if value == "google" else "Whisper (clé API requise)",
-    )
+    st.markdown('<div class="section-heading">Calcul vocal</div>', unsafe_allow_html=True)
+    st.markdown('<div class="voice-hint">Parler pour calculer<br><small>Ex. « 18 pour cent de 100000 »</small></div>', unsafe_allow_html=True)
+    provider = st.selectbox("Service vocal", ["google", "whisper"], key="provider_select", label_visibility="collapsed", format_func=lambda value: "Google · français" if value == "google" else "Whisper · clé API requise")
     audio = st.audio_input("Appuyer pour enregistrer", key="voice_recording")
-    if audio is not None:
-        st.markdown('<div class="voice-action">', unsafe_allow_html=True)
-        if st.button("Transcrire et calculer", key="transcribe_button", type="primary", use_container_width=True):
-            handle_voice(audio.getvalue(), provider)
-        st.markdown('</div>', unsafe_allow_html=True)
+    if audio is not None and st.button("Transcrire et calculer", key="transcribe_button", type="primary", use_container_width=True):
+        process_voice(audio.getvalue(), provider)
     if st.session_state.transcription:
-        st.markdown("**Dernière transcription**")
-        st.write(st.session_state.transcription)
+        st.markdown("**Texte reconnu**")
+        st.markdown(f'<div class="transcript-box">{st.session_state.transcription}</div>', unsafe_allow_html=True)
     if st.session_state.voice_message:
-        st.success(st.session_state.voice_message)
+        if st.session_state.error:
+            st.error(st.session_state.voice_message)
+        else:
+            st.success(st.session_state.voice_message)
+    with st.expander("Paramètres", expanded=False):
+        st.number_input("Taux de TVA (%)", min_value=0.0, value=float(config.DEFAULT_VAT_RATE), step=0.5, key="vat_rate")
+        st.radio("Mode d'angle", ["Degrés", "Radians"], horizontal=True, key="angle_mode")
+        st.toggle("Lecture vocale", value=False, key="speak_enabled")
 
 with calculator_col:
-    st.text_input("Expression à calculer", key="calc_expression", placeholder="Ex. (2500 + 3000) × 4")
+    expression_cols = st.columns([3, 1])
+    with expression_cols[0]:
+        st.text_input("Expression", key="calc_expression", placeholder="Ex. 100000 × 0.18", label_visibility="collapsed")
+    with expression_cols[1]:
+        if st.button("Effacer tout (AC)", key="clear_all", use_container_width=True):
+            st.session_state.calc_expression = ""
+            st.session_state.expression = ""
+            st.session_state.result = "0"
+            st.session_state.error = ""
+            st.rerun()
     st.session_state.expression = st.session_state.calc_expression
     display_calculation(st.session_state.expression, st.session_state.result, st.session_state.previous)
     if st.session_state.error:
         st.error(st.session_state.error)
+    if st.button("Calculer  =", key="calculate_main", type="primary", use_container_width=True):
+        calculate_expression()
+    render_keyboard()
 
-st.button("Calculer l'expression", type="primary", use_container_width=True, on_click=run_calculation, key="calculate_main")
-render_keyboard()
+with functions_col:
+    st.markdown('<div class="function-heading">Fonctions disponibles</div>', unsafe_allow_html=True)
+    st.markdown('<div class="function-item"><b>%　 Pourcentages</b><br>Calculer, augmenter, réduire</div><div class="function-item"><b>▦　 TVA & comptabilité</b><br>HT, TTC, TVA, remise, marge</div><div class="function-item"><b>√　 Puissances & racines</b><br>Carré, cube, racine carrée</div><div class="function-item"><b>∿　 Scientifique</b><br>Sinus, cosinus, tangente, log</div><div class="function-item"><b>▥　 Statistiques</b><br>Moyenne, médiane, écart-type</div>', unsafe_allow_html=True)
 
-if st.session_state.result and st.session_state.result != "0":
-    if st.button("Lire le résultat", key="speak_result"):
-        st.components.v1.html(
-            "<script>const u=new SpeechSynthesisUtterance(" + json.dumps("Le résultat est " + st.session_state.result, ensure_ascii=False) + ");u.lang='fr-FR';speechSynthesis.cancel();speechSynthesis.speak(u);</script>",
-            height=0,
-        )
-
-st.divider()
-with st.expander("Calculs commerciaux et comptables", expanded=False):
-    mode = st.selectbox("Type de calcul", ["TVA : HT vers TTC", "TVA : TTC vers HT", "Pourcentage d'un montant", "Appliquer une remise", "Appliquer une augmentation", "Prix de vente et marge", "Bénéfice ou perte", "Taux d'évolution"])
-    c1, c2 = st.columns(2)
-    amount = c1.text_input("Montant / prix", value="100000", key="financial_amount")
-    rate = c2.text_input("Taux (%) configurable", value=config.DEFAULT_VAT_RATE, key="financial_rate")
-    extra = c1.text_input("Deuxième montant (si nécessaire)", value="", key="financial_extra")
+# Secondary calculators remain available without crowding the main screen.
+with st.expander("Calculs comptables et commerciaux", expanded=False):
+    mode = st.selectbox("Type de calcul", ["TVA : HT vers TTC", "TVA : TTC vers HT", "Pourcentage d'un montant", "Appliquer une remise", "Appliquer une augmentation", "Prix de vente et marge", "Bénéfice ou perte", "Taux d'évolution"], key="financial_mode")
+    amount_col, rate_col = st.columns(2)
+    amount = amount_col.text_input("Montant / prix", value="100000", key="financial_amount")
+    rate = rate_col.text_input("Taux (%)", value=str(st.session_state.get("vat_rate", float(config.DEFAULT_VAT_RATE))), key="financial_rate")
+    extra = st.text_input("Deuxième montant (bénéfice/perte ou évolution)", value="", key="financial_extra")
     if st.button("Effectuer le calcul comptable", key="financial_submit"):
         try:
             if mode == "TVA : HT vers TTC":
-                data = vat_from_ht(amount, rate); st.write(f"HT : {data['ht']} {config.CURRENCY} · TVA ({data['rate']} %) : {data['vat']} {config.CURRENCY} · TTC : {data['ttc']} {config.CURRENCY}")
+                d = vat_from_ht(amount, rate); st.success(f"HT : {d['ht']} {config.CURRENCY}　|　TVA : {d['vat']} {config.CURRENCY}　|　TTC : {d['ttc']} {config.CURRENCY}")
             elif mode == "TVA : TTC vers HT":
-                data = vat_from_ttc(amount, rate); st.write(f"TTC : {data['ttc']} {config.CURRENCY} · HT : {data['ht']} {config.CURRENCY} · TVA : {data['vat']} {config.CURRENCY}")
-            elif mode == "Pourcentage d'un montant": st.success(f"{percent_of(amount, rate)} {config.CURRENCY}")
-            elif mode == "Appliquer une remise": st.success(f"Prix après remise : {apply_discount(amount, rate)} {config.CURRENCY}")
-            elif mode == "Appliquer une augmentation": st.success(f"Montant après augmentation : {apply_increase(amount, rate)} {config.CURRENCY}")
+                d = vat_from_ttc(amount, rate); st.success(f"HT : {d['ht']} {config.CURRENCY}　|　TVA : {d['vat']} {config.CURRENCY}　|　TTC : {d['ttc']} {config.CURRENCY}")
+            elif mode == "Pourcentage d'un montant": st.success(f"Résultat : {percent_of(amount, rate)} {config.CURRENCY}")
+            elif mode == "Appliquer une remise": st.success(f"Après remise : {apply_discount(amount, rate)} {config.CURRENCY}")
+            elif mode == "Appliquer une augmentation": st.success(f"Après augmentation : {apply_increase(amount, rate)} {config.CURRENCY}")
             elif mode == "Prix de vente et marge":
-                data = margin(amount, rate); st.write(f"Prix d'achat : {data['cost']} · Prix de vente : {data['sale_price']} · Bénéfice : {data['profit']} · Taux de marge : {data['margin_rate']} % · Taux de marque : {data['mark_rate']} %")
+                d = margin(amount, rate); st.write(f"Prix d'achat : {d['cost']} · Prix de vente : {d['sale_price']} · Bénéfice : {d['profit']} · Taux de marge : {d['margin_rate']} % · Taux de marque : {d['mark_rate']} %")
             elif mode == "Bénéfice ou perte": st.success(f"Résultat : {profit_or_loss(amount, extra)} {config.CURRENCY}")
             else:
                 old, new = Decimal(amount), Decimal(extra)
@@ -130,42 +140,41 @@ with st.expander("Calculs commerciaux et comptables", expanded=False):
         except Exception as exc: st.error(str(exc))
 
 with st.expander("Calculatrice scientifique", expanded=False):
-    scientific_function = st.selectbox("Fonction", ["Sinus", "Cosinus", "Tangente", "Logarithme népérien", "Logarithme base 10", "Factorielle", "Racine cubique"])
-    scientific_value = st.text_input("Valeur", key="scientific_value", value="12")
-    angle_unit = st.radio("Unité des angles", ["degrés", "radians"], horizontal=True, key="angle_unit")
+    func = st.selectbox("Fonction", ["Sinus", "Cosinus", "Tangente", "Logarithme népérien", "Logarithme base 10", "Factorielle", "Racine cubique"], key="scientific_function")
+    value = st.text_input("Valeur", "12", key="scientific_value")
     if st.button("Calculer la fonction", key="scientific_submit"):
         try:
-            number = float(scientific_value)
-            result = {"Sinus": lambda: trig("sin", number, angle_unit), "Cosinus": lambda: trig("cos", number, angle_unit), "Tangente": lambda: trig("tan", number, angle_unit), "Logarithme népérien": lambda: logarithm(number), "Logarithme base 10": lambda: logarithm(number, 10), "Factorielle": lambda: factorial(number), "Racine cubique": lambda: cube_root(number)}[scientific_function]()
+            x = float(value); unit = st.session_state.get("angle_mode", "Degrés").lower()
+            result = {"Sinus": lambda: trig("sin", x, unit), "Cosinus": lambda: trig("cos", x, unit), "Tangente": lambda: trig("tan", x, unit), "Logarithme népérien": lambda: logarithm(x), "Logarithme base 10": lambda: logarithm(x, 10), "Factorielle": lambda: factorial(x), "Racine cubique": lambda: cube_root(x)}[func]()
             st.success(f"Résultat : {result}")
         except Exception as exc: st.error(str(exc))
 
 with st.expander("Statistiques", expanded=False):
-    raw_values = st.text_input("Nombres séparés par des virgules", placeholder="12, 15, 14, 18", key="stat_values")
+    values = st.text_input("Nombres séparés par des virgules", placeholder="12, 15, 14, 18", key="stat_values")
     if st.button("Calculer les statistiques", key="stats_submit"):
         try:
-            data = summarize(parse_values(raw_values))
-            st.write(f"Effectif : {data['count']} · Moyenne : {data['mean']:g} · Médiane : {data['median']:g} · Minimum : {data['min']:g} · Maximum : {data['max']:g} · Étendue : {data['range']:g} · Variance : {data['variance']:g} · Écart-type : {data['stddev']:g}")
+            d = summarize(parse_values(values)); st.write(f"Moyenne : {d['mean']:g} · Médiane : {d['median']:g} · Min : {d['min']:g} · Max : {d['max']:g} · Étendue : {d['range']:g} · Variance : {d['variance']:g} · Écart-type : {d['stddev']:g}")
         except Exception as exc: st.error(str(exc))
 
-with st.expander("Étapes et interprétation", expanded=False):
-    if st.session_state.expression:
-        st.write(f"Expression vérifiée : `{st.session_state.expression}`")
-        if st.session_state.previous: st.write(f"Dernier calcul : {st.session_state.previous}")
-
-with st.expander("Historique", expanded=False):
-    rows = history.list_all(config.DATABASE_PATH)
-    if not rows:
-        st.caption("Aucun calcul enregistré.")
+# History table at the foot of the page, like the supplied design.
+st.markdown('<div class="history-title">Historique des calculs</div>', unsafe_allow_html=True)
+rows = history.list_all(config.DATABASE_PATH)
+if not rows:
+    st.caption("Aucun calcul enregistré.")
+else:
+    header = st.columns([1.2, 2.4, 1.4, 1.2, 1.5])
+    for col, label in zip(header, ["Date", "Expression", "Résultat", "Type", "Action"]): col.markdown(f"**{label}**")
     for item in rows:
-        cols = st.columns([4, 3, 2, 1])
-        cols[0].write(item["expression"])
-        cols[1].write(f"= {item['result']}")
-        cols[2].caption(item["created_at"])
-        if cols[3].button("Réutiliser", key=f"reuse_{item['id']}"):
+        cols = st.columns([1.2, 2.4, 1.4, 1.2, 1.5])
+        cols[0].caption(item["created_at"])
+        cols[1].write(item["expression"])
+        cols[2].write(f"{item['result']} {config.CURRENCY}")
+        cols[3].write("Calcul vocal" if item["transcription"] else "Calcul simple")
+        buttons = cols[4].columns(2)
+        if buttons[0].button("Réutiliser", key=f"reuse_{item['id']}"):
             st.session_state.calc_expression = item["expression"]
-            st.session_state.expression = item["expression"]
             st.rerun()
-        if item["transcription"]: st.caption(f"Voix : {item['transcription']}")
-        if st.button("Supprimer cette opération", key=f"delete_{item['id']}"):
-            history.delete(config.DATABASE_PATH, item["id"]); st.rerun()
+        if buttons[1].button("Supprimer", key=f"delete_{item['id']}"):
+            history.delete(config.DATABASE_PATH, item["id"])
+            st.rerun()
+        if item["transcription"]: st.caption(f"Transcription : {item['transcription']}")
