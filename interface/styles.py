@@ -7,14 +7,14 @@ def apply_styles():
     :root {
       --orange: #F28C28;
       --deep: #D96B0B;
-      --paper: #FFF8F0;
+      --paper: #DCEBFA;
       --ink: #252525;
-      --line: #E8E8E8;
+      --line: #C8D9EC;
       --screen: #20242B;
       --screen-muted: #BBC1CA;
     }
     .stApp {
-      background: radial-gradient(ellipse at 50% 0%, #fff 0%, var(--paper) 62%);
+      background: linear-gradient(145deg, #EFF6FF 0%, #DCEBFA 55%, #C8DDF5 100%);
       color: var(--ink);
     }
     .block-container {
@@ -29,7 +29,7 @@ def apply_styles():
       margin-bottom: .15rem !important;
     }
     h2, h3 { color: var(--ink); letter-spacing: -.035em; }
-    [data-testid="stCaptionContainer"] { color: #686868; }
+    [data-testid="stCaptionContainer"] { color: #4E647A; }
 
     /* Spacious, high-contrast calculator screen */
     .display-card {
@@ -46,7 +46,7 @@ def apply_styles():
       border-radius: 24px;
       padding: clamp(24px, 4vw, 48px);
       margin: 18px 0 26px;
-      box-shadow: 0 18px 45px rgba(37, 37, 37, .13), 0 4px 12px rgba(37, 37, 37, .06);
+      box-shadow: 0 18px 45px rgba(37, 70, 112, .16), 0 4px 12px rgba(37, 70, 112, .08);
       overflow: hidden;
     }
     .display-label {
@@ -85,7 +85,7 @@ def apply_styles():
     [data-testid="stTextInput"] input {
       min-height: 3.4rem;
       border-radius: 13px;
-      border: 1px solid #DED8D0;
+      border: 1px solid #B9CCE2;
       background: rgba(255,255,255,.92);
       font-size: 1.25rem;
       padding: .6rem 1rem;
@@ -102,14 +102,14 @@ def apply_styles():
       color: var(--ink);
       font-size: clamp(1.25rem, 2vw, 1.65rem);
       font-weight: 680;
-      box-shadow: 0 3px 8px rgba(37,37,37,.045);
+      box-shadow: 0 3px 8px rgba(37,70,112,.06);
       transition: transform .14s ease, box-shadow .14s ease, border-color .14s ease;
     }
     div.stButton > button:hover {
       transform: translateY(-2px);
       border-color: var(--orange);
       color: var(--deep);
-      box-shadow: 0 7px 16px rgba(37,37,37,.09);
+      box-shadow: 0 7px 16px rgba(37,70,112,.12);
     }
     div.stButton > button[kind="primary"] {
       background: linear-gradient(135deg, var(--orange), var(--deep));
@@ -120,10 +120,10 @@ def apply_styles():
     [data-testid="stExpander"] {
       border: 1px solid var(--line);
       border-radius: 16px;
-      background: rgba(255,255,255,.62);
+      background: rgba(255,255,255,.66);
     }
     [data-testid="stMetricValue"] { font-size: 1.7rem; }
-    hr { border-color: rgba(37,37,37,.1); margin: 2rem 0; }
+    hr { border-color: rgba(37,70,112,.12); margin: 2rem 0; }
 
     @media (max-width: 640px) {
       .block-container { padding: 1.35rem .85rem 2.5rem; }
