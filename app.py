@@ -14,7 +14,7 @@ from interface.layout import display_calculation
 from interface.styles import apply_styles
 from voice.speech_to_text import transcribe
 
-st.set_page_config(page_title=config.APP_TITLE, page_icon=None, layout="centered")
+st.set_page_config(page_title=config.APP_TITLE, page_icon=None, layout="wide")
 apply_styles()
 history.initialize(config.DATABASE_PATH)
 
