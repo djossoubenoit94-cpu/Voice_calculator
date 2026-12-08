@@ -1,0 +1,1 @@
+"""VoiceCalc AI core package."""
