@@ -22,7 +22,7 @@ history.initialize(config.DATABASE_PATH)
 
 for key, default in {
     "expression": "", "calc_expression": "", "result": "0", "previous": "",
-    "transcription": "", "error": "", "last_voice_audio": None,
+    "transcription": "", "error": "", "voice_message": "",
 }.items():
     if key not in st.session_state:
         st.session_state[key] = default
@@ -48,34 +48,57 @@ def run_calculation(expression=None, transcription=None):
 
 
 def handle_voice(audio_bytes, provider):
-    """Transcribe, transfer the parsed expression to the display and calculate it."""
+    """Transcribe speech, set the editable expression and show its result on screen."""
     if not audio_bytes:
-        st.session_state.error = "Enregistrez une demande vocale avant de lancer la transcription."
+        st.session_state.voice_message = "Enregistrez une demande vocale avant de lancer la transcription."
         return
     try:
         spoken = transcribe(audio_bytes, provider=provider, api_key=config.OPENAI_API_KEY)
         expression = parse_french(spoken)
-        # Set the widget value before it is rendered in the left-hand column.
+        # The voice panel is rendered before the expression widget. Setting its state
+        # here is therefore safe, and the same run will render the recognized expression.
         st.session_state.transcription = spoken
         st.session_state.calc_expression = expression
         st.session_state.expression = expression
-        # A successfully understood spoken request is calculated immediately;
-        # the expression remains editable and can be recalculated after correction.
-        run_calculation(expression, transcription=spoken)
+        if run_calculation(expression, transcription=spoken):
+            st.session_state.voice_message = f"Expression comprise : {expression}. Résultat affiché sur l'écran."
+        else:
+            st.session_state.voice_message = "Expression reconnue. Corrigez-la sur l'écran puis relancez le calcul."
     except Exception as exc:
-        st.session_state.transcription = st.session_state.get("transcription", "")
-        st.session_state.error = str(exc)
+        st.session_state.voice_message = f"Transcription/calcul impossible : {exc}"
 
 
 st.title("VoiceCalc AI")
 st.caption("Calculatrice vocale intelligente — calculs, sciences et comptabilité")
-
-# Keep the microphone controls directly beside the calculator display.
 calculator_col, voice_col = st.columns([2.35, 1], gap="large", vertical_alignment="top")
+
+# Render and process the voice side first. This lets a recognized expression update
+# the text input's session state before Streamlit instantiates that widget below.
+with voice_col:
+    st.subheader("Calcul vocal")
+    st.caption("Enregistrez une demande en français : son expression et son résultat s'afficheront sur l'écran.")
+    provider = st.selectbox(
+        "Reconnaissance vocale", ["google", "whisper"], key="provider_select",
+        format_func=lambda value: "Google" if value == "google" else "Whisper (clé API requise)",
+    )
+    audio = st.audio_input("Enregistrer une opération", key="voice_recording")
+    if audio is not None:
+        if st.button("Transcrire et calculer", key="transcribe_button", type="primary", use_container_width=True):
+            handle_voice(audio.getvalue(), provider)
+        st.caption("Enregistrement prêt. Appuyez sur « Transcrire et calculer ».")
+    if st.session_state.transcription:
+        st.markdown("**Dernière transcription**")
+        st.write(st.session_state.transcription)
+    if st.session_state.voice_message:
+        if st.session_state.error:
+            st.error(st.session_state.voice_message)
+        else:
+            st.success(st.session_state.voice_message)
+    st.caption("Le calcul vocal est lancé automatiquement après reconnaissance. L'expression reste modifiable.")
+
 with calculator_col:
     st.text_input(
-        "Expression à calculer",
-        key="calc_expression",
+        "Expression à calculer", key="calc_expression",
         placeholder="Ex. (2500 + 3000) × 4",
         help="L'expression reconnue par la voix apparaît ici. Vous pouvez la corriger avant de recalculer.",
     )
@@ -84,23 +107,6 @@ with calculator_col:
     if st.session_state.error:
         st.error(st.session_state.error)
 
-with voice_col:
-    st.subheader("Calcul vocal")
-    st.caption("Enregistrez votre demande en français. L'expression sera affichée et calculée automatiquement.")
-    provider = st.selectbox("Reconnaissance vocale", ["google", "whisper"], key="provider_select", format_func=lambda value: "Google" if value == "google" else "Whisper (clé API requise)")
-    audio = st.audio_input("Enregistrer une opération", key="voice_recording")
-    if audio is not None:
-        st.audio(audio, format="audio/wav")
-        if st.button("Transcrire et calculer", key="transcribe_button", type="primary", use_container_width=True):
-            handle_voice(audio.getvalue(), provider)
-            # Re-render in the same run so the expression and result update immediately.
-            st.rerun()
-    if st.session_state.transcription:
-        st.markdown("**Dernière transcription**")
-        st.write(st.session_state.transcription)
-    st.caption("Vérifiez l'expression à gauche. Vous pouvez la modifier puis appuyer sur Calculer.")
-
-# The main expression remains editable after voice processing.
 st.button("Calculer l'expression", type="primary", use_container_width=True, on_click=run_calculation, key="calculate_main")
 render_keyboard()
 
@@ -128,7 +134,7 @@ with st.expander("Calculs commerciaux et comptables", expanded=False):
             elif mode == "Appliquer une remise": st.success(f"Prix après remise : {apply_discount(amount, rate)} {config.CURRENCY}")
             elif mode == "Appliquer une augmentation": st.success(f"Montant après augmentation : {apply_increase(amount, rate)} {config.CURRENCY}")
             elif mode == "Prix de vente et marge":
-                d = margin(amount, rate); st.write(f"Prix d'achat : {d['cost']} · Prix de vente : {d['sale_price']} · Bénéfice : {d['profit']} · Taux de marge : {d['margin_rate']} % (bénéfice/prix d'achat) · Taux de marque : {d['mark_rate']} % (bénéfice/prix de vente)")
+                data = margin(amount, rate); st.write(f"Prix d'achat : {data['cost']} · Prix de vente : {data['sale_price']} · Bénéfice : {data['profit']} · Taux de marge : {data['margin_rate']} % (bénéfice/prix d'achat) · Taux de marque : {data['mark_rate']} % (bénéfice/prix de vente)")
             elif mode == "Bénéfice ou perte": st.success(f"Résultat : {profit_or_loss(amount, extra)} {config.CURRENCY} (prix de vente moins prix d'achat)")
             else:
                 old, new = Decimal(amount), Decimal(extra)
@@ -137,23 +143,23 @@ with st.expander("Calculs commerciaux et comptables", expanded=False):
         except Exception as exc: st.error(str(exc))
 
 with st.expander("Calculatrice scientifique", expanded=False):
-    sci = st.selectbox("Fonction", ["Sinus", "Cosinus", "Tangente", "Logarithme népérien", "Logarithme base 10", "Factorielle", "Racine cubique"])
-    value = st.text_input("Valeur", key="scientific_value", value="12")
-    unit = st.radio("Unité des angles", ["degrés", "radians"], horizontal=True, key="angle_unit")
+    scientific_function = st.selectbox("Fonction", ["Sinus", "Cosinus", "Tangente", "Logarithme népérien", "Logarithme base 10", "Factorielle", "Racine cubique"])
+    scientific_value = st.text_input("Valeur", key="scientific_value", value="12")
+    angle_unit = st.radio("Unité des angles", ["degrés", "radians"], horizontal=True, key="angle_unit")
     if st.button("Calculer la fonction", key="scientific_submit"):
         try:
-            x = float(value)
-            result = {"Sinus": lambda: trig("sin", x, unit), "Cosinus": lambda: trig("cos", x, unit), "Tangente": lambda: trig("tan", x, unit), "Logarithme népérien": lambda: logarithm(x), "Logarithme base 10": lambda: logarithm(x, 10), "Factorielle": lambda: factorial(x), "Racine cubique": lambda: cube_root(x)}[sci]()
+            number = float(scientific_value)
+            result = {"Sinus": lambda: trig("sin", number, angle_unit), "Cosinus": lambda: trig("cos", number, angle_unit), "Tangente": lambda: trig("tan", number, angle_unit), "Logarithme népérien": lambda: logarithm(number), "Logarithme base 10": lambda: logarithm(number, 10), "Factorielle": lambda: factorial(number), "Racine cubique": lambda: cube_root(number)}[scientific_function]()
             st.success(f"Résultat : {result}")
         except Exception as exc: st.error(str(exc))
     st.caption("Constantes disponibles au clavier : π et e. Les fonctions sin, cos, tan, log, ln, sqrt et factorial peuvent également être saisies dans l'expression.")
 
 with st.expander("Statistiques", expanded=False):
-    raw = st.text_input("Nombres séparés par des virgules ou des points-virgules", placeholder="12, 15, 14, 18", key="stat_values")
+    raw_values = st.text_input("Nombres séparés par des virgules ou des points-virgules", placeholder="12, 15, 14, 18", key="stat_values")
     if st.button("Calculer les statistiques", key="stats_submit"):
         try:
-            d = summarize(parse_values(raw))
-            st.write(f"Effectif : {d['count']} · Moyenne : {d['mean']:g} · Médiane : {d['median']:g} · Minimum : {d['min']:g} · Maximum : {d['max']:g} · Étendue : {d['range']:g} · Variance (population) : {d['variance']:g} · Écart-type (population) : {d['stddev']:g}")
+            data = summarize(parse_values(raw_values))
+            st.write(f"Effectif : {data['count']} · Moyenne : {data['mean']:g} · Médiane : {data['median']:g} · Minimum : {data['min']:g} · Maximum : {data['max']:g} · Étendue : {data['range']:g} · Variance (population) : {data['variance']:g} · Écart-type (population) : {data['stddev']:g}")
         except Exception as exc: st.error(str(exc))
 
 with st.expander("Étapes et interprétation", expanded=False):
